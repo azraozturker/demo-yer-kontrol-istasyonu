@@ -5,6 +5,7 @@ from .paneller.baglanti_paneli import BaglantiPaneli
 from .paneller.komut_paneli import KomutPaneli
 from .paneller.log_paneli import LogPaneli
 from .paneller.telemetri_paneli import TelemetriPaneli
+from .paneller.ufuk_paneli import UfukPaneli
 from .telemetri import TelemetriThread
 
 
@@ -12,16 +13,18 @@ class Pencere(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Demo YKİ")
-        self.resize(900, 600)
-        self.setMinimumSize(640, 480)
+        self.resize(1150, 700)
+        self.setMinimumSize(900, 560)
         self.thread = None                     # bağlı değilken thread yok
 
         self.baglanti_paneli = BaglantiPaneli()
+        self.ufuk_paneli = UfukPaneli()
         self.telemetri_paneli = TelemetriPaneli()
         self.komut_paneli = KomutPaneli()
         self.log_paneli = LogPaneli()
 
         orta = QHBoxLayout()
+        orta.addWidget(self.ufuk_paneli, stretch=3)      # geçici yerleşim, 3. adımda düzenlenecek
         orta.addWidget(self.telemetri_paneli, stretch=3)
         orta.addWidget(self.komut_paneli, stretch=1)
 
@@ -51,6 +54,7 @@ class Pencere(QMainWindow):
         self.thread = TelemetriThread(adres)
         self.thread.durum.connect(self.durum_degisti)
         self.thread.telemetri.connect(self.telemetri_paneli.guncelle)
+        self.thread.telemetri.connect(self.ufuk_paneli.guncelle)
         self.thread.telemetri.connect(self.komut_paneli.durum_guncelle)
         self.thread.olay.connect(self.log_paneli.yaz)
         self.thread.finished.connect(self.thread_bitti)
@@ -71,6 +75,7 @@ class Pencere(QMainWindow):
         self.thread = None
         self.komut_paneli.aktif_yap(False)
         self.telemetri_paneli.temizle()
+        self.ufuk_paneli.temizle()
 
     # ---------- Komutlar ----------
 

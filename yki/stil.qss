@@ -1,0 +1,117 @@
+/* stil.qss: Demo YKİ koyu tema. Kodda setStyleSheet kullanılmaz, bütün görünüm burada. */
+
+/* ---------- Genel ---------- */
+QWidget {
+    background: #0f1621;
+    color: #e6edf6;
+    font-size: 14px;
+}
+QMainWindow {
+    background: #0b111a;
+}
+
+/* ---------- Panel kutuları ---------- */
+QGroupBox {
+    background: #152031;
+    border: 1px solid #23324a;
+    border-radius: 10px;
+    margin-top: 18px;
+    padding: 14px 10px 10px 10px;
+    font-weight: 600;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 6px;
+    color: #8fa3bf;
+    background: transparent;
+    letter-spacing: 1px;
+}
+QGroupBox QLabel {
+    background: transparent;
+}
+
+/* ---------- Yazı kutusu ---------- */
+QLineEdit {
+    background: #0b111a;
+    border: 1px solid #2b3d59;
+    border-radius: 6px;
+    padding: 6px 8px;
+    selection-background-color: #2ecc71;
+}
+QLineEdit:focus    { border-color: #2ecc71; }
+QLineEdit:disabled { color: #6b7d96; }
+
+/* ---------- Butonlar ---------- */
+QPushButton {
+    background: #1d2b42;
+    border: 1px solid #2b3d59;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-weight: 600;
+}
+QPushButton:hover    { background: #263752; border-color: #3b5277; }
+QPushButton:pressed  { background: #16233a; }
+QPushButton:disabled { color: #4e5f78; background: #141e2e; border-color: #1d2a3e; }
+
+/* Aktif mod: yeşil */
+QPushButton#modButonu[aktif="true"] {
+    background: #1f6f45;
+    border-color: #2ecc71;
+    color: #ffffff;
+}
+
+/* ARM butonu: armed iken kırmızı DISARM */
+QPushButton#armButonu {
+    padding: 12px;
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+QPushButton#armButonu[armed="true"] {
+    background: #b4232c;
+    border-color: #e5484d;
+    color: #ffffff;
+}
+QPushButton#armButonu[armed="true"]:hover { background: #cf2d37; }
+
+/* ---------- Bağlantı durum etiketi ---------- */
+QLabel#durumEtiketi {
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 12px;
+    background: #2a3446;
+    color: #b7c3d4;
+}
+QLabel#durumEtiketi[durum="baglaniyor"] { background: #4a3a10; color: #f5c542; }
+QLabel#durumEtiketi[durum="bagli"]      { background: #123d29; color: #4ade80; }
+QLabel#durumEtiketi[durum="koptu"],
+QLabel#durumEtiketi[durum="hata"]       { background: #4a1418; color: #ff6b6b; }
+
+/* ---------- Telemetri ---------- */
+QLabel#telemetriBaslik {
+    color: #7f93ae;
+    font-size: 12px;
+    font-weight: 500;
+}
+QLabel#telemetriDeger {
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+}
+
+/* ---------- Olay kaydı ---------- */
+QPlainTextEdit#logKutusu {
+    background: #0b111a;
+    border: 1px solid #23324a;
+    border-radius: 6px;
+    color: #a9bbd3;
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 12px;
+}
+
+/* ---------- Kaydırma çubukları ve onay penceresi ---------- */
+QScrollBar:vertical { background: #0b111a; width: 10px; }
+QScrollBar::handle:vertical { background: #2b3d59; border-radius: 5px; min-height: 30px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
+QMessageBox { background: #152031; }
