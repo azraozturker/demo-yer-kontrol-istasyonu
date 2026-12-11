@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Harita</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #harita { margin: 0; height: 100%; background: #0b111a; }
+  .bilgi {
+    background: rgba(11, 17, 26, 0.85); color: #e6edf6; padding: 6px 10px;
+    border-radius: 6px; font: 12px "DejaVu Sans Mono", monospace; line-height: 1.5;
+  }
+  .ortala {
+    background: #152031; color: #e6edf6; border: 1px solid #3b5277; border-radius: 6px;
+    padding: 6px 10px; font: 600 12px "DejaVu Sans", sans-serif; cursor: pointer;
+  }
+  .ortala.aktif { background: #1f6f45; border-color: #2ecc71; }
+  .uyari { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #8fa3bf; font: 14px "DejaVu Sans", sans-serif; }
+</style>
+</head>
+<body>
+<div id="harita"></div>
+<script>
+if (typeof L === "undefined") {
+  // İnternet yoksa Leaflet yüklenemez: çökmeden bilgi ver
+  document.body.innerHTML = '<div class="uyari">Harita yüklenemedi (internet bağlantısı yok)</div>';
+  window.ucakGuncelle = function () {};
+  window.izTemizle = function () {};
+} else {
+  const harita = L.map("harita", { zoomControl: true, attributionControl: false })
+                  .setView([39.0, 35.0], 5);   // başlangıç: Türkiye
+
+  // Uydu görüntüsü
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+              { maxZoom: 19 }).addTo(harita);
+
+  // Yukarı bakan uçak ikonu; yaw'a göre döndürülecek
+  const ucakSvg = `
+    <svg width="40" height="40" viewBox="0 0 40 40">
+      <path d="M20 2 L23 15 L37 22 L37 25 L23 21 L22 32 L27 36 L27 38 L20 36 L13 38 L13 36 L18 32 L17 21 L3 25 L3 22 L17 15 Z"
+            fill="#22d3ee" stroke="#0b111a" stroke-width="1.5"/>
+    </svg>`;
+  const ucakIkonu = L.divIcon({ html: ucakSvg, className: "", iconSize: [40, 40], iconAnchor: [20, 20] });
+
+  let ucak = null;
+  let ev = null;
+  let takip = true;
+  const iz = L.polyline([], { color: "#f5c542", weight: 3, opacity: 0.9 }).addTo(harita);
+  const IZ_SINIRI = 3000;
+
+  // Sol altta bilgi kutusu
+  const bilgi = L.control({ position: "bottomleft" });
+  bilgi.onAdd = function () { this.div = L.DomUtil.create("div", "bilgi"); this.div.innerHTML = "Konum bekleniyor"; return this.div; };
+  bilgi.addTo(harita);
+
+  // Sağ üstte "Uçağı takip et" düğmesi
+  const ortalaKontrol = L.control({ position: "topright" });
+  ortalaKontrol.onAdd = function () {
+    const d = L.DomUtil.create("button", "ortala aktif");
+    d.textContent = "Uçağı takip et";
+    L.DomEvent.on(d, "click", function (e) {
+      L.DomEvent.stop(e);
+      takip = !takip;
+      d.classList.toggle("aktif", takip);
+      if (takip && ucak) harita.panTo(ucak.getLatLng());
+    });
+    return d;
+  };
+  ortalaKontrol.addTo(harita);
+
+  // Kullanıcı haritayı sürüklerse takibi bırak
+  harita.on("dragstart", function () {
+    takip = false;
+    document.querySelector(".ortala").classList.remove("aktif");
+  });
+
+  // Python bu fonksiyonu çağırır
+  window.ucakGuncelle = function (enlem, boylam, yon, irtifa) {
+    const konum = [enlem, boylam];
+    if (!ucak) {
+      ucak = L.marker(konum, { icon: ucakIkonu, zIndexOffset: 1000 }).addTo(harita);
+      ev = L.circleMarker(konum, { radius: 7, color: "#2ecc71", fillColor: "#2ecc71", fillOpacity: 0.8 })
+            .addTo(harita).bindTooltip("Kalkış noktası");
+      harita.setView(konum, 17);
+    } else {
+      ucak.setLatLng(konum);
+    }
+    const svg = ucak.getElement() && ucak.getElement().querySelector("svg");
+    if (svg) svg.style.transform = "rotate(" + yon + "deg)";
+
+    iz.addLatLng(konum);
+    const noktalar = iz.getLatLngs();
+    if (noktalar.length > IZ_SINIRI) { noktalar.shift(); iz.setLatLngs(noktalar); }
+
+    bilgi.div.innerHTML = "Enlem  " + enlem.toFixed(6) + "<br>Boylam " + boylam.toFixed(6) +
+                          "<br>İrtifa " + irtifa.toFixed(1) + " m";
+    if (takip) harita.panTo(konum, { animate: false });
+  };
+
+  // Bağlantı kesilince çağrılır
+  window.izTemizle = function () {
+    iz.setLatLngs([]);
+    if (ucak) { harita.removeLayer(ucak); ucak = null; }
+    if (ev) { harita.removeLayer(ev); ev = null; }
+    bilgi.div.innerHTML = "Konum bekleniyor";
+  };
+}
+</script>
+</body>
+</html>

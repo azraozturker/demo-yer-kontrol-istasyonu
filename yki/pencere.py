@@ -1,37 +1,68 @@
 """pencere.py: Ana pencere. Panelleri yerleştirir, thread ile paneller arasında köprü kurar."""
-from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMainWindow, QSplitter, QVBoxLayout, QWidget
 
 from .paneller.baglanti_paneli import BaglantiPaneli
+from .paneller.harita_paneli import HaritaPaneli
 from .paneller.komut_paneli import KomutPaneli
 from .paneller.log_paneli import LogPaneli
 from .paneller.telemetri_paneli import TelemetriPaneli
 from .paneller.ufuk_paneli import UfukPaneli
 from .telemetri import TelemetriThread
 
+# Bölme çizgilerinin görünümü: koyu, fareyle üstüne gelince açılır
+BOLME_STILI = """
+QSplitter::handle { background: #0b111a; }
+QSplitter::handle:hover { background: #2b3d59; }
+"""
+
 
 class Pencere(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Demo YKİ")
-        self.resize(1150, 700)
-        self.setMinimumSize(900, 560)
+        self.resize(1360, 820)
+        self.setMinimumSize(1000, 640)
         self.thread = None                     # bağlı değilken thread yok
 
         self.baglanti_paneli = BaglantiPaneli()
+        self.harita_paneli = HaritaPaneli()
+        self.log_paneli = LogPaneli()
         self.ufuk_paneli = UfukPaneli()
         self.telemetri_paneli = TelemetriPaneli()
         self.komut_paneli = KomutPaneli()
-        self.log_paneli = LogPaneli()
 
-        orta = QHBoxLayout()
-        orta.addWidget(self.ufuk_paneli, stretch=3)      # geçici yerleşim, 3. adımda düzenlenecek
-        orta.addWidget(self.telemetri_paneli, stretch=3)
-        orta.addWidget(self.komut_paneli, stretch=1)
+        # Sol sütun: harita üstte, log altta (aradaki çizgi sürüklenebilir)
+        sol = QSplitter(Qt.Orientation.Vertical)
+        sol.addWidget(self.harita_paneli)
+        sol.addWidget(self.log_paneli)
+        sol.setStretchFactor(0, 4)             # harita log'un 4 katı yer alsın
+        sol.setStretchFactor(1, 1)
+
+        # Sağ sütun: ufuk, telemetri, komutlar alt alta
+        sag = QWidget()
+        sag_duzen = QVBoxLayout(sag)
+        sag_duzen.setContentsMargins(0, 0, 0, 0)
+        sag_duzen.addWidget(self.ufuk_paneli, stretch=3)
+        sag_duzen.addWidget(self.telemetri_paneli, stretch=2)
+        sag_duzen.addWidget(self.komut_paneli)
+        sag.setMinimumWidth(460)
+
+        # Sol ve sağ sütun yan yana (aradaki çizgi sürüklenebilir)
+        govde = QSplitter(Qt.Orientation.Horizontal)
+        govde.addWidget(sol)
+        govde.addWidget(sag)
+        govde.setStretchFactor(0, 3)           # sol sütun sağın 3 katı yer alsın
+        govde.setStretchFactor(1, 1)
+
+        for bolme in (sol, govde):
+            bolme.setHandleWidth(6)
+            bolme.setChildrenCollapsible(False)   # sürüklerken bir panel tamamen kaybolmasın
+            bolme.setStyleSheet(BOLME_STILI)
 
         ana = QVBoxLayout()
         ana.addWidget(self.baglanti_paneli)
-        ana.addLayout(orta, stretch=2)
-        ana.addWidget(self.log_paneli, stretch=1)
+        ana.addWidget(govde, stretch=1)
 
         kok = QWidget()
         kok.setLayout(ana)
@@ -53,8 +84,9 @@ class Pencere(QMainWindow):
             return
         self.thread = TelemetriThread(adres)
         self.thread.durum.connect(self.durum_degisti)
-        self.thread.telemetri.connect(self.telemetri_paneli.guncelle)
-        self.thread.telemetri.connect(self.ufuk_paneli.guncelle)
+        # Bir sinyal birden fazla panele gidebilir
+        for panel in (self.telemetri_paneli, self.ufuk_paneli, self.harita_paneli):
+            self.thread.telemetri.connect(panel.guncelle)
         self.thread.telemetri.connect(self.komut_paneli.durum_guncelle)
         self.thread.olay.connect(self.log_paneli.yaz)
         self.thread.finished.connect(self.thread_bitti)
@@ -74,8 +106,8 @@ class Pencere(QMainWindow):
         self.thread.deleteLater()              # Qt thread nesnesini güvenle silsin
         self.thread = None
         self.komut_paneli.aktif_yap(False)
-        self.telemetri_paneli.temizle()
-        self.ufuk_paneli.temizle()
+        for panel in (self.telemetri_paneli, self.ufuk_paneli, self.harita_paneli):
+            panel.temizle()
 
     # ---------- Komutlar ----------
 
