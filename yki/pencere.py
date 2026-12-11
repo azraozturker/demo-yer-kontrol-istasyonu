@@ -1,15 +1,11 @@
-"""pencere.py: Ana pencere (5. adım: bağlantı paneli ve thread çalışıyor)."""
-from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QMainWindow,
-                               QVBoxLayout, QWidget)
+"""pencere.py: Ana pencere. Panelleri yerleştirir, thread ile paneller arasında köprü kurar."""
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QVBoxLayout, QWidget
 
 from .paneller.baglanti_paneli import BaglantiPaneli
+from .paneller.komut_paneli import KomutPaneli
+from .paneller.log_paneli import LogPaneli
+from .paneller.telemetri_paneli import TelemetriPaneli
 from .telemetri import TelemetriThread
-
-
-def yer_tutucu(baslik):
-    kutu = QGroupBox(baslik)
-    QVBoxLayout(kutu).addWidget(QLabel(f"{baslik} paneli buraya gelecek"))
-    return kutu
 
 
 class Pencere(QMainWindow):
@@ -20,10 +16,10 @@ class Pencere(QMainWindow):
         self.setMinimumSize(640, 480)
         self.thread = None                     # bağlı değilken thread yok
 
-        self.baglanti_paneli = BaglantiPaneli()            # YENİ: gerçek panel
-        self.telemetri_paneli = yer_tutucu("Telemetri")
-        self.komut_paneli = yer_tutucu("Komutlar")
-        self.log_paneli = yer_tutucu("Olay kaydı")
+        self.baglanti_paneli = BaglantiPaneli()
+        self.telemetri_paneli = TelemetriPaneli()
+        self.komut_paneli = KomutPaneli()
+        self.log_paneli = LogPaneli()
 
         orta = QHBoxLayout()
         orta.addWidget(self.telemetri_paneli, stretch=3)
@@ -38,33 +34,60 @@ class Pencere(QMainWindow):
         kok.setLayout(ana)
         self.setCentralWidget(kok)
 
-        # YENİ: panelin sinyallerini penceredeki fonksiyonlara bağla
+        # Panellerden gelen istekler
         self.baglanti_paneli.baglan_istendi.connect(self.baglan)
         self.baglanti_paneli.kes_istendi.connect(self.kes)
+        self.komut_paneli.mod_istendi.connect(self.mod_gonder)
+        self.komut_paneli.arm_istendi.connect(self.arm_gonder)
+
+        self.komut_paneli.aktif_yap(False)
+        self.log_paneli.yaz("Program başladı. Adresi kontrol edip Bağlan'a basın.")
+
+    # ---------- Bağlantı ----------
 
     def baglan(self, adres):
         if self.thread is not None:            # zaten bir bağlantı varsa ikincisini açma
             return
         self.thread = TelemetriThread(adres)
         self.thread.durum.connect(self.durum_degisti)
-        self.thread.olay.connect(print)        # şimdilik terminale (8. adımda log kutusuna)
+        self.thread.telemetri.connect(self.telemetri_paneli.guncelle)
+        self.thread.telemetri.connect(self.komut_paneli.durum_guncelle)
+        self.thread.olay.connect(self.log_paneli.yaz)
         self.thread.finished.connect(self.thread_bitti)
-        print("Bağlanılıyor:", adres)
+        self.log_paneli.yaz(f"Bağlanılıyor: {adres}")
         self.thread.start()                    # run() yeni thread'de başlar, arayüz donmaz
 
     def kes(self):
         if self.thread is not None:
+            self.log_paneli.yaz("Bağlantı kesiliyor...")
             self.thread.durdur()
 
     def durum_degisti(self, durum):
         self.baglanti_paneli.durum_goster(durum)
+        self.komut_paneli.aktif_yap(durum == "bagli")
 
     def thread_bitti(self):
         self.thread.deleteLater()              # Qt thread nesnesini güvenle silsin
         self.thread = None
+        self.komut_paneli.aktif_yap(False)
+        self.telemetri_paneli.temizle()
+
+    # ---------- Komutlar ----------
+
+    def mod_gonder(self, mod):
+        if self.thread is not None:
+            self.thread.komut_ekle("mod", mod)
+            self.log_paneli.yaz(f"Gönderildi: mod {mod}")
+
+    def arm_gonder(self, arm_et):
+        if self.thread is not None:
+            self.thread.komut_ekle("arm", arm_et)
+            self.log_paneli.yaz("Gönderildi: ARM" if arm_et else "Gönderildi: DISARM")
+
+    # ---------- Kapanış ----------
 
     def closeEvent(self, olay):
-        """Pencere kapanırken thread'i durdur ve bitmesini bekle."""
+        """Pencere kapanırken thread'i durdur ve bitmesini bekle, yoksa program takılır."""
         if self.thread is not None:
             self.thread.durdur()
             self.thread.wait(3000)
